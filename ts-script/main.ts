@@ -281,11 +281,6 @@ function getIntersectionsFromDiscontinuity(intersection: Intersection, nextInter
         intersectionEnd: intersectionEnd,
         nextIntersectionStart: nextIntersectionStart
     };
-
-    if (shouldDebug){
-        console.log("returnVal", returnVal);
-        shouldDebug = false;
-    }
     
     return returnVal;
 }
@@ -427,7 +422,7 @@ function drawVerticalStripsFromIntersections(gl: WebGLRenderingContext, program:
 const VERTEX_SRC = loadShaderSource("./shader/vertex.vs");
 const FRAGMENT_SRC = loadShaderSource("./shader/fragment.fs");
 let wallTexture = getDefaultWallTexture();
-loadWallTexture("./texture/directional-test.png");
+loadWallTexture("./texture/BrickPattern128x128.png");
 
 // Make sure canvas is fixed in size since that can ruin things later...
 const WEBGL_CANVAS = document.getElementById("webgl-canvas");
@@ -466,22 +461,21 @@ function drawScene(gl: WebGLRenderingContext, currentTexture: Texture, timestamp
     const timeElapsedSeconds = lastFrameTime === null ? 0.0 : (timestamp - lastFrameTime) / 1000.0;
     lastFrameTime = timestamp;
 
-    switch (true){
-        case keyPressed.up:
-            player.tryMoveForward(timeElapsedSeconds);
-            break;
-        case keyPressed.down:
-            player.tryMoveBackward(timeElapsedSeconds);
-            break;
-        case keyPressed.left:
-            player.turnLeft(timeElapsedSeconds);
-            break;
-        case keyPressed.right:
-            player.turnRight(timeElapsedSeconds);
-            break;
-        case keyPressed.printInfo:
-            console.log(player);
-            keyPressed.printInfo = false;
+    if (keyPressed.up){
+        player.tryMoveForward(timeElapsedSeconds);
+    }
+    if (keyPressed.down){
+        player.tryMoveBackward(timeElapsedSeconds);
+    }
+    if (keyPressed.left){
+        player.turnLeft(timeElapsedSeconds);
+    }
+    if (keyPressed.right){
+        player.turnRight(timeElapsedSeconds);
+    }
+    if (keyPressed.printInfo){
+        console.log(player);
+        keyPressed.printInfo = false;
     }
     
     gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
