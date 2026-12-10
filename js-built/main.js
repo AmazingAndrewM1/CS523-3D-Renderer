@@ -369,22 +369,21 @@ let lastFrameTime = null;
 function drawScene(gl, currentTexture, timestamp) {
     const timeElapsedSeconds = lastFrameTime === null ? 0 : (timestamp - lastFrameTime) / 1000;
     lastFrameTime = timestamp;
-    switch (true) {
-        case keyPressed.up:
-            player.tryMoveForward(timeElapsedSeconds);
-            break;
-        case keyPressed.down:
-            player.tryMoveBackward(timeElapsedSeconds);
-            break;
-        case keyPressed.left:
-            player.turnLeft(timeElapsedSeconds);
-            break;
-        case keyPressed.right:
-            player.turnRight(timeElapsedSeconds);
-            break;
-        case keyPressed.printInfo:
-            console.log(player);
-            keyPressed.printInfo = false;
+    if (keyPressed.up) {
+        player.tryMoveForward(timeElapsedSeconds);
+    }
+    if (keyPressed.down) {
+        player.tryMoveBackward(timeElapsedSeconds);
+    }
+    if (keyPressed.left) {
+        player.turnLeft(timeElapsedSeconds);
+    }
+    if (keyPressed.right) {
+        player.turnRight(timeElapsedSeconds);
+    }
+    if (keyPressed.printInfo) {
+        console.log(player);
+        keyPressed.printInfo = false;
     }
     gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     const WINDOW_HEIGHT_HANDLE = gl.getUniformLocation(PROGRAM, "uWindowHeight");
