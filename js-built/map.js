@@ -3,14 +3,14 @@ const F = 0 /* TILE_TYPE.FLOOR */;
 class TileMap {
     tiles = [
         [W, W, W, W, W, W, W, W, W, W],
+        [W, F, W, F, F, F, F, W, F, W],
+        [W, F, F, F, F, F, F, W, F, W],
         [W, F, F, F, F, F, F, F, F, W],
-        [W, F, F, F, F, F, F, F, F, W],
-        [W, F, F, F, F, F, F, F, F, W],
-        [W, F, F, F, F, F, F, F, F, W],
-        [W, F, F, F, F, F, F, F, F, W],
-        [W, W, F, F, F, F, F, F, F, W],
-        [W, F, F, F, W, F, F, F, F, W],
-        [W, F, F, F, W, F, F, F, F, W],
+        [W, F, W, W, W, W, F, F, F, W],
+        [W, F, W, F, F, W, F, F, F, W],
+        [W, F, W, F, F, F, F, F, F, W],
+        [W, W, W, F, F, F, F, F, F, W],
+        [W, F, F, F, F, F, W, F, F, W],
         [W, W, W, W, W, W, W, W, W, W]
     ];
     tileSize;
