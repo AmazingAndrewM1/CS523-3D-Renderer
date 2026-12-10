@@ -15,11 +15,11 @@ class Player {
     constructor(x, y, angleRadians, tileMap) {
         this.x = x;
         this.y = y;
-        this.speed = 0.25;
+        this.speed = 0.05;
         this.angleRadians = angleRadians;
         this.dx = 0.25;
         this.dy = 0.0;
-        this.angularVelocity = 2.0 * Math.PI / 60.0;
+        this.angularVelocity = 2.0 * Math.PI / 5.0;
         this.tileMap = tileMap;
     }
     tryMove(newX, newY) {
@@ -28,24 +28,24 @@ class Player {
             this.y = newY;
         }
     }
-    tryMoveForward() {
+    tryMoveForward(timeElapsedSeconds) {
         this.tryMove(this.x + this.dx, this.y);
         this.tryMove(this.x, this.y + this.dy);
     }
-    tryMoveBackward() {
+    tryMoveBackward(timeElapsedSeconds) {
         this.tryMove(this.x - this.dx, this.y);
         this.tryMove(this.x, this.y - this.dy);
     }
-    turnRight() {
-        this.angleRadians -= this.angularVelocity;
+    turnRight(timeElapsedSeconds) {
+        this.angleRadians -= this.angularVelocity * timeElapsedSeconds;
         if (this.angleRadians < 0.0) {
             this.angleRadians += 2 * Math.PI;
         }
         this.dx = this.speed * Math.cos(this.angleRadians);
         this.dy = this.speed * Math.sin(this.angleRadians);
     }
-    turnLeft() {
-        this.angleRadians += this.angularVelocity;
+    turnLeft(timeElapsedSeconds) {
+        this.angleRadians += this.angularVelocity * timeElapsedSeconds;
         if (this.angleRadians > 2 * Math.PI) {
             this.angleRadians -= 2 * Math.PI;
         }
@@ -214,4 +214,4 @@ class Player {
         return intersections;
     }
 }
-export { Player };
+export { Player, ONE_DEG_TO_RAD };

@@ -1,5 +1,5 @@
 import {TileMap, TILE_TYPE} from "./map";
-import {Player, Intersection} from "./player";
+import {Player, Intersection, Point, ONE_DEG_TO_RAD} from "./player";
 
 type Texture = {
     pixels: Uint8ClampedArray,
@@ -182,14 +182,11 @@ function getTextureCoordinates(intersection: Intersection, nextIntersection: Int
     }
 
     let uOperation: Operation;
-    let index;
     if (intersection.isBoundaryHorizontal){
         uOperation = intersection.isUp ? getIdentity : getNegated;
-        index = 0;
     }
     else{
         uOperation = intersection.isLeft ? getIdentity : getNegated;
-        index = 1;
     }
 
     let bottomLeft = [uOperation(intersection.otherCoordinate), 0.0];
@@ -205,6 +202,94 @@ function getTextureCoordinates(intersection: Intersection, nextIntersection: Int
     ];
 }
 
+function getAngleBetween(intersection: Point, corner: Point, playerPos: Point){
+    let vec1 = playerPos.map((coord, i) => intersection[i] - coord);
+    let vec2 = playerPos.map((coord, i) => corner[i] - coord);
+
+    let numerator = vec1[0] * vec2[0] + vec1[1] * vec2[1];
+    let denominator = Math.hypot(...vec1) * Math.hypot(...vec2);
+    return Math.acos(numerator / denominator);
+}
+
+function getIntersectionsFromDiscontinuity(intersection: Intersection, nextIntersection: Intersection, playerPos: Point){
+    let intersectionCandidate: Point = [...intersection.point];
+    if (intersection.isBoundaryHorizontal){
+        intersectionCandidate[0] = intersection.isUp ? Math.ceil(intersectionCandidate[0]) : Math.floor(intersectionCandidate[0]);
+    }
+    else{
+        intersectionCandidate[1] = intersection.isLeft ? Math.ceil(intersectionCandidate[1]) : Math.floor(intersectionCandidate[1]);
+    }
+
+    let nextIntersectionCandidate: Point = [...nextIntersection.point];
+    if (nextIntersection.isBoundaryHorizontal){
+        nextIntersectionCandidate[0] = nextIntersection.isUp ? Math.floor(nextIntersectionCandidate[0]) : Math.ceil(nextIntersectionCandidate[0]);
+    }
+    else{
+        nextIntersectionCandidate[1] = nextIntersection.isLeft ? Math.floor(nextIntersectionCandidate[1]) : Math.ceil(nextIntersectionCandidate[1]);
+    }
+
+    let candidateSquaredDistance = playerPos.map((coord, i) => coord - intersectionCandidate[i]).reduce(
+        (prev, curr) => prev + curr * curr,
+        0.0
+    );
+    let nextCandidateSquaredDistance = playerPos.map((coord, i) => coord - nextIntersectionCandidate[i]).reduce(
+        (prev, curr) => prev + curr * curr,
+        0.0
+    );
+
+    let closerPoint: Point;
+    let closerIntersection: Intersection;
+    let furtherIntersection: Intersection;
+    if (candidateSquaredDistance < nextCandidateSquaredDistance){
+        closerPoint = intersectionCandidate;
+        closerIntersection = intersection;
+        furtherIntersection = nextIntersection;
+    }
+    else{
+        closerPoint = nextIntersectionCandidate;
+        closerIntersection = nextIntersection;
+        furtherIntersection = intersection;
+    }
+
+    let closerVector = playerPos.map((coord, i) => closerPoint[i] - coord);
+    let furtherPoint: Point;
+    if (furtherIntersection.isBoundaryHorizontal){
+        let furtherVectorY = furtherIntersection.point[1] - playerPos[1];
+        let furtherVectorX = closerVector[0] * furtherVectorY / closerVector[1];
+        furtherPoint = [playerPos[0] + furtherVectorX, furtherIntersection.boundaryCoordinate];
+    }
+    else{
+        let furtherVectorX = furtherIntersection.point[0] - playerPos[0];
+        let furtherVectorY = closerVector[1] * furtherVectorX / closerVector[0];
+        furtherPoint = [furtherIntersection.boundaryCoordinate, playerPos[1] + furtherVectorY];
+    }
+
+    let intersectionEnd = structuredClone(intersection);
+    let nextIntersectionStart = structuredClone(nextIntersection);
+    if (candidateSquaredDistance < nextCandidateSquaredDistance){
+        intersectionEnd.point = closerPoint;
+        nextIntersectionStart.point = furtherPoint;
+    }
+    else{
+        intersectionEnd.point = furtherPoint;
+        nextIntersectionStart.point = closerPoint;
+    }
+    intersectionEnd.otherCoordinate = intersection.isBoundaryHorizontal ? intersectionEnd.point[0] : intersectionEnd.point[1];
+    nextIntersectionStart.otherCoordinate = nextIntersection.isBoundaryHorizontal ? nextIntersectionStart.point[0] : nextIntersectionStart.point[1];
+
+    let returnVal = {
+        intersectionEnd: intersectionEnd,
+        nextIntersectionStart: nextIntersectionStart
+    };
+
+    if (shouldDebug){
+        console.log("returnVal", returnVal);
+        shouldDebug = false;
+    }
+    
+    return returnVal;
+}
+
 function drawVerticalStripsFromIntersections(gl: WebGLRenderingContext, program: WebGLProgram, intersections: Intersection[], wallTexture: Texture){
     /*
         Format of pipeline (for now)
@@ -215,24 +300,53 @@ function drawVerticalStripsFromIntersections(gl: WebGLRenderingContext, program:
     let cos = Math.cos(player.angleRadians);
     let stripMiddleY = 0.5 * gl.getParameter(gl.VIEWPORT)[3];
 
-    type IntersectionPair = [Intersection, Intersection];
-    let intersectionPairs: IntersectionPair[] = [];
+    type IntersectionInfo = {
+        prevIntersection: Intersection,
+        nextIntersection: Intersection,
+        stripWidthRatio: number
+    };
+
+    let intersectionsInfo: IntersectionInfo[] = [];
     for (let i = 0; i + 1 < intersections.length; ++i){
         let intersection = intersections[i];
         let nextIntersection = intersections[i + 1];
+
         if (intersection.isBoundaryHorizontal === nextIntersection.isBoundaryHorizontal && intersection.boundaryCoordinate === nextIntersection.boundaryCoordinate){
-            intersectionPairs.push([intersection, nextIntersection]);
+            intersectionsInfo.push({
+                prevIntersection: intersection,
+                nextIntersection: nextIntersection,
+                stripWidthRatio: 1.0
+            });
+        }
+        else{
+            let newIntersectionInfo = getIntersectionsFromDiscontinuity(intersection, nextIntersection, [player.x, player.y]);
+            let angleBetween = getAngleBetween(intersection.point, newIntersectionInfo.intersectionEnd.point, [player.x, player.y]);
+            let widthRatio = angleBetween / ONE_DEG_TO_RAD;
+
+            intersectionsInfo = intersectionsInfo.concat([
+                {
+                    prevIntersection: intersection,
+                    nextIntersection: newIntersectionInfo.intersectionEnd,
+                    stripWidthRatio: widthRatio
+                },
+                {
+                    prevIntersection: newIntersectionInfo.nextIntersectionStart,
+                    nextIntersection: nextIntersection,
+                    stripWidthRatio: 1.0 - widthRatio
+                }
+            ]);
         }
     }
 
-    let stripWidth = gl.getParameter(gl.VIEWPORT)[2] / intersectionPairs.length;
+    let defaultStripWidth = gl.getParameter(gl.VIEWPORT)[2] / (intersections.length - 1);
     let leftX = 0.0;
     let stripData = [];
-    for (const [intersection, nextIntersection] of intersectionPairs){
-        let normalizedDistance = Math.sqrt((intersection.point[0] - player.x) * cos + (intersection.point[1] - player.y) * sin);
+    for (const {prevIntersection, nextIntersection, stripWidthRatio} of intersectionsInfo){
+        let normalizedDistance = Math.sqrt((prevIntersection.point[0] - player.x) * cos + (prevIntersection.point[1] - player.y) * sin);
         let halfHeight = 0.5 * gl.getParameter(gl.VIEWPORT)[3] / normalizedDistance;
 
-        let rightX = leftX + stripWidth;
+        let scaledStripWidth = defaultStripWidth * stripWidthRatio;
+        let rightX = leftX + scaledStripWidth;
         let bottomY = stripMiddleY - halfHeight;
         let topY = stripMiddleY + halfHeight;
         
@@ -247,12 +361,12 @@ function drawVerticalStripsFromIntersections(gl: WebGLRenderingContext, program:
             topLeft
         ];
 
-        let textureCoordinates = getTextureCoordinates(intersection, nextIntersection);
+        let textureCoordinates = getTextureCoordinates(prevIntersection, nextIntersection);
         for (let i = 0; i < coordinateInfos.length; ++i){
             coordinateInfos[i].push(textureCoordinates[i]);
         }
 
-        let boundaryFloat = intersection.isBoundaryHorizontal ? 1.0 : 0.0;
+        let boundaryFloat = prevIntersection.isBoundaryHorizontal ? 1.0 : 0.0;
         for (let i = 0; i < coordinateInfos.length; ++i){
             coordinateInfos[i].push([boundaryFloat]);
         }
@@ -337,39 +451,94 @@ gl.clearColor(0.5, 0.5, 0.5, 1.0);
 gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
 
 let tileMap = new TileMap(gl.getParameter(gl.VIEWPORT) as Int32Array);
-let player = new Player(1.5, 1.5, 0.5 * Math.PI, tileMap);
-function drawScene(gl: WebGLRenderingContext, wallTexture: Texture){
+let player = new Player(2.85, 1.04, 1.50, tileMap);
+
+let keyPressed = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+    printInfo: false
+};
+
+let lastFrameTime: null | number = null;
+function drawScene(gl: WebGLRenderingContext, currentTexture: Texture, timestamp: number){
+    const timeElapsedSeconds = lastFrameTime === null ? 0.0 : (timestamp - lastFrameTime) / 1000.0;
+    lastFrameTime = timestamp;
+
+    switch (true){
+        case keyPressed.up:
+            player.tryMoveForward(timeElapsedSeconds);
+            break;
+        case keyPressed.down:
+            player.tryMoveBackward(timeElapsedSeconds);
+            break;
+        case keyPressed.left:
+            player.turnLeft(timeElapsedSeconds);
+            break;
+        case keyPressed.right:
+            player.turnRight(timeElapsedSeconds);
+            break;
+        case keyPressed.printInfo:
+            console.log(player);
+            keyPressed.printInfo = false;
+    }
+    
     gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
 
     const WINDOW_HEIGHT_HANDLE = gl.getUniformLocation(PROGRAM, "uWindowHeight");
     gl.uniform1i(WINDOW_HEIGHT_HANDLE, gl.getParameter(gl.VIEWPORT)[3] as number);
 
     let intersections = player.getAllIntersections(60.0);
-    drawVerticalStripsFromIntersections(gl, PROGRAM, intersections, wallTexture);
+    drawVerticalStripsFromIntersections(gl, PROGRAM, intersections, currentTexture);
+
+    requestAnimationFrame((timestamp) => drawScene(gl, wallTexture, timestamp));
 }
 
 document.addEventListener("keydown", (event) => {
-    let doesKeyAffect = true;
     switch (event.key){
-        case "ArrowRight":
-            player.turnRight();
-            break;
-        case "ArrowLeft":
-            player.turnLeft();
-            break;
         case "ArrowUp":
-            player.tryMoveForward();
+            keyPressed.up = true;
             break;
         case "ArrowDown":
-            player.tryMoveBackward();
+            keyPressed.down = true;
             break;
-        default:
-            doesKeyAffect = false;
+        case "ArrowLeft":
+            keyPressed.left = true;
             break;
-    }
-    if (doesKeyAffect){
-        requestAnimationFrame(() => drawScene(gl, wallTexture));
+        case "ArrowRight":
+            keyPressed.right = true;
+            break;
+        case "p":
+            keyPressed.printInfo = true;
+            break;
     }
 });
 
-requestAnimationFrame(() => drawScene(gl, wallTexture));
+document.addEventListener("keyup", (event) => {
+    switch (event.key){
+        case "ArrowUp":
+            keyPressed.up = false;
+            break;
+        case "ArrowDown":
+            keyPressed.down = false;
+            break;
+        case "ArrowLeft":
+            keyPressed.left = false;
+            break;
+        case "ArrowRight":
+            keyPressed.right = false;
+            break;
+        case "p":
+            keyPressed.printInfo = false;
+            break;
+    }
+})
+
+WEBGL_CANVAS.addEventListener("focusout", () => {
+    for (let key in keyPressed){
+        Object.assign(key, false);
+    }
+})
+
+requestAnimationFrame((timestamp) => drawScene(gl, wallTexture, timestamp));
