@@ -281,11 +281,6 @@ function getIntersectionsFromDiscontinuity(intersection: Intersection, nextInter
         intersectionEnd: intersectionEnd,
         nextIntersectionStart: nextIntersectionStart
     };
-
-    if (shouldDebug){
-        console.log("returnVal", returnVal);
-        shouldDebug = false;
-    }
     
     return returnVal;
 }
@@ -427,7 +422,7 @@ function drawVerticalStripsFromIntersections(gl: WebGLRenderingContext, program:
 const VERTEX_SRC = loadShaderSource("./shader/vertex.vs");
 const FRAGMENT_SRC = loadShaderSource("./shader/fragment.fs");
 let wallTexture = getDefaultWallTexture();
-loadWallTexture("./texture/directional-test.png");
+loadWallTexture("./texture/BrickPattern128x128.png");
 
 // Make sure canvas is fixed in size since that can ruin things later...
 const WEBGL_CANVAS = document.getElementById("webgl-canvas");
