@@ -226,10 +226,6 @@ function getIntersectionsFromDiscontinuity(intersection, nextIntersection, playe
         intersectionEnd: intersectionEnd,
         nextIntersectionStart: nextIntersectionStart
     };
-    if (shouldDebug) {
-        console.log("returnVal", returnVal);
-        shouldDebug = false;
-    }
     return returnVal;
 }
 function drawVerticalStripsFromIntersections(gl, program, intersections, wallTexture) {
@@ -342,7 +338,7 @@ function drawVerticalStripsFromIntersections(gl, program, intersections, wallTex
 const VERTEX_SRC = loadShaderSource("./shader/vertex.vs");
 const FRAGMENT_SRC = loadShaderSource("./shader/fragment.fs");
 let wallTexture = getDefaultWallTexture();
-loadWallTexture("./texture/directional-test.png");
+loadWallTexture("./texture/BrickPattern128x128.png");
 // Make sure canvas is fixed in size since that can ruin things later...
 const WEBGL_CANVAS = document.getElementById("webgl-canvas");
 if (!(WEBGL_CANVAS instanceof HTMLCanvasElement)) {
@@ -373,22 +369,21 @@ let lastFrameTime = null;
 function drawScene(gl, currentTexture, timestamp) {
     const timeElapsedSeconds = lastFrameTime === null ? 0 : (timestamp - lastFrameTime) / 1000;
     lastFrameTime = timestamp;
-    switch (true) {
-        case keyPressed.up:
-            player.tryMoveForward(timeElapsedSeconds);
-            break;
-        case keyPressed.down:
-            player.tryMoveBackward(timeElapsedSeconds);
-            break;
-        case keyPressed.left:
-            player.turnLeft(timeElapsedSeconds);
-            break;
-        case keyPressed.right:
-            player.turnRight(timeElapsedSeconds);
-            break;
-        case keyPressed.printInfo:
-            console.log(player);
-            keyPressed.printInfo = false;
+    if (keyPressed.up) {
+        player.tryMoveForward(timeElapsedSeconds);
+    }
+    if (keyPressed.down) {
+        player.tryMoveBackward(timeElapsedSeconds);
+    }
+    if (keyPressed.left) {
+        player.turnLeft(timeElapsedSeconds);
+    }
+    if (keyPressed.right) {
+        player.turnRight(timeElapsedSeconds);
+    }
+    if (keyPressed.printInfo) {
+        console.log(player);
+        keyPressed.printInfo = false;
     }
     gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
     const WINDOW_HEIGHT_HANDLE = gl.getUniformLocation(PROGRAM, "uWindowHeight");
